@@ -1,0 +1,142 @@
+{
+  "repository": null,
+  "platform": "linux",
+  "benchmark": "vllm-omni",
+  "prompt": "Optimize MiniCPM-o 4.5 on two Ascend A2 NPUs. Improve at least one configured metric across the frozen C1 and C64 English Seed-TTS workloads, with no metric regressing by more than 5% while meeting the approved WER and speaker similarity gates. Keep stage-0 speculation and streaming active. Limit edits to the vLLM-Omni engine scope.",
+  "model": {
+    "repo_id": "openbmb/MiniCPM-o-4_5",
+    "revision": null
+  },
+  "session_start_args": [
+    "--include",
+    "vllm_omni",
+    "--protocol",
+    "../../../runs/minicpmo-seed-tts-protocol",
+    "--instructions",
+    "README.md",
+    "--comparison",
+    "reference_then_candidate",
+    "--metric-key",
+    "performance_gate.score",
+    "--metric-unit",
+    "ratio",
+    "--direction",
+    "maximize",
+    "--quality-key",
+    "quality.passed",
+    "--scope",
+    "English Seed-TTS C1 and C64 performance across all configured metrics",
+    "--repetitions",
+    "1",
+    "--warmups",
+    "0"
+  ],
+  "agent_command": [
+    "codex",
+    "exec",
+    "-"
+  ],
+  "agent_timeout_seconds": null,
+  "omni_bench": {
+    "dataset": "seed-tts-eval",
+    "dataset_id": null,
+    "dataset_required_files": [
+      "en/meta.lst"
+    ],
+    "deploy": {
+      "path": "vllm_omni/deploy/minicpmo_4_5_2gpu.yaml",
+      "companions": [
+        "minicpmo_4_5.yaml"
+      ],
+      "platform": "npu"
+    },
+    "serve": {
+      "startup_timeout_seconds": 1500,
+      "serve_args": [
+        "--trust-remote-code",
+        "--stage-init-timeout",
+        "1200",
+        "--init-timeout",
+        "1500",
+        "--log-stats"
+      ]
+    },
+    "client": {
+      "backend": "openai-chat-omni",
+      "endpoint": "/v1/chat/completions",
+      "dataset_name": "seed-tts",
+      "args": [
+        "--trust-remote-code",
+        "--seed-tts-locale",
+        "en",
+        "--no-oversample",
+        "--disable-shuffle"
+      ],
+      "extra_body": {
+        "modalities": [
+          "text",
+          "audio"
+        ],
+        "chat_template_kwargs": {
+          "enable_thinking": false,
+          "use_tts_template": true
+        }
+      },
+      "percentile_metrics": [
+        "ttft",
+        "e2el",
+        "audio_ttfp",
+        "audio_rtf",
+        "audio_duration",
+        "audio_icl"
+      ]
+    },
+    "metrics": {
+      "mean_ttft_ms": "minimize",
+      "mean_audio_rtf": "minimize",
+      "mean_audio_ttfp_ms": "minimize",
+      "request_throughput": "maximize",
+      "mean_audio_icl_ms": "minimize"
+    },
+    "required_counter": {
+      "name": "vllm:spec_decode_num_accepted_tokens_total",
+      "labels": {
+        "stage": "0"
+      }
+    },
+    "quality": {
+      "concurrency": 64,
+      "env": {
+        "SEED_TTS_WER_EVAL": "1",
+        "SEED_TTS_SIM_EVAL": "1",
+        "SEED_TTS_EVAL_DEVICE": "cpu",
+        "SEED_TTS_SIM_DEVICE": "cpu"
+      },
+      "measurement_env": {
+        "SEED_TTS_WER_EVAL": "0",
+        "SEED_TTS_SIM_EVAL": "0"
+      },
+      "gates": {
+        "wer": {
+          "metric": "seed_tts_content_error_mean",
+          "coverage": "seed_tts_content_evaluated",
+          "comparator": "at_most",
+          "limit": null
+        },
+        "sim": {
+          "metric": "seed_tts_sim_mean",
+          "coverage": "seed_tts_sim_evaluated",
+          "comparator": "at_least",
+          "limit": null
+        }
+      }
+    },
+    "performance_gate": {
+      "max_regression_pct": 5
+    },
+    "loads": {
+      "1": 32,
+      "64": 1088
+    }
+  }
+}
