@@ -1,0 +1,55 @@
+{
+  "repository": null,
+  "platform": "linux",
+  "prompt": "Optimize Qwen-Image 2.1 Turbo on one Ascend A3 (910C) NPU. Use the frozen 1024x1024 Turbo text-to-image and single-image-edit workloads at concurrency 1 and 8. Improve at least one end-to-end latency or request throughput comparison without any comparison regressing by more than 5%. Keep the model weights, output resolution, native Turbo schedule and request settings fixed. Limit edits to the vLLM-Omni engine scope.",
+  "model": {
+    "repo_id": "Qwen/Qwen-Image-2.1-Turbo",
+    "revision": null
+  },
+  "session_start_args": [
+    "--include",
+    "vllm_omni",
+    "--protocol",
+    "../../../runs/qwen-image-21-turbo-protocol",
+    "--instructions",
+    "README.md",
+    "--comparison",
+    "reference_then_candidate",
+    "--metric-key",
+    "performance_gate.score",
+    "--metric-unit",
+    "ratio",
+    "--direction",
+    "maximize",
+    "--quality-key",
+    "quality.passed",
+    "--scope",
+    "Qwen-Image 2.1 Turbo NPU text-to-image and image editing C1/C8",
+    "--repetitions",
+    "1",
+    "--warmups",
+    "0",
+    "--quality-benchmark",
+    "qwen-image-21-turbo-a3-1024x1024-native-turbo"
+  ],
+  "agent_command": [
+    "codex",
+    "exec",
+    "-"
+  ],
+  "agent_timeout_seconds": null,
+  "omni_bench": {
+    "dataset_id": "qwen-image-21-turbo-a3-1024x1024-native-turbo",
+    "metrics": {
+      "mean_e2el_ms": "minimize",
+      "request_throughput": "maximize"
+    },
+    "performance_gate": {
+      "max_regression_pct": 5
+    },
+    "upstream_cases": [
+      "test_qwen_image_21_turbo_t2i_single_device_a3",
+      "test_qwen_image_21_turbo_edit_single_device_a3"
+    ]
+  }
+}
