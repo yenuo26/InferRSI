@@ -1,7 +1,7 @@
 {
   "repository": null,
   "platform": "linux",
-  "prompt": "Optimize Qwen-Image 2.1 Turbo on one Ascend A3 (910C) NPU. Use the frozen 1024x1024 Turbo text-to-image and single-image-edit workloads at concurrency 1 and 8. Improve at least one end-to-end latency or request throughput comparison without any comparison regressing by more than 5%. Keep the model weights, output resolution, native Turbo schedule and request settings fixed. Limit edits to the vLLM-Omni engine scope.",
+  "prompt": "Optimize Qwen-Image 2.1 Turbo on one Ascend A2 (910B4) NPU. Use the frozen 1024x1024 Turbo text-to-image and single-image-edit workloads at concurrency 1 and 8. Improve at least one end-to-end latency or request throughput comparison without any comparison regressing by more than 5%. Keep the model weights, output resolution, native Turbo schedule and request settings fixed. Limit edits to the vLLM-Omni engine scope.",
   "model": {
     "repo_id": "Qwen/Qwen-Image-2.1-Turbo",
     "revision": null
