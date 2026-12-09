@@ -14,40 +14,24 @@ cpu:
         security-opts:
           - seccomp=unconfined
           - apparmor=unconfined
-        devices:
-          - "/dev/davinci${A2_DEVICE_ID?}"
-          - /dev/davinci_manager
-          - /dev/devmm_svm
-          - /dev/hisi_hdc
         volumes:
           - /usr/local/dcmi:/usr/local/dcmi:ro
           - /usr/local/bin/npu-smi:/usr/local/bin/npu-smi:ro
           - /usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64:ro
           - /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro
           - /etc/ascend_install.info:/etc/ascend_install.info:ro
-          - "${INFERRSI_E2E_WORKSPACE?}:/workspace/task"
-          - "${INFERRSI_E2E_HF_CACHE?}:/opt/hf-cache"
+          - /data/nvme1/models:/opt/hf-cache
         environment:
           - HF_HOME=/opt/hf-cache
           - HF_HUB_CACHE=/opt/hf-cache/hub
-          - HF_TOKEN
-          - HF_ENDPOINT
-          - "ASCEND_RT_VISIBLE_DEVICES=${A2_DEVICE_ID?}"
+          - ASCEND_RT_VISIBLE_DEVICES
           - PYTORCH_NPU_ALLOC_CONF=expandable_segments:True
-          - CODEX_HOME=/workspace/task/codex
-          - CODEX_API_KEY
-          - OPENAI_API_KEY
           - YIBU_API_KEY
           - INFERRSI_CODEX_BASE_URL
           - INFERRSI_CODEX_MODEL
-          - INFERRSI_CODEX_API_KEY
           - GH_TOKEN
           - INFERRSI_E2E_PR_FORK
           - INFERRSI_PR_GIT_NAME
           - INFERRSI_PR_GIT_EMAIL
           - INFERRSI_E2E_PREPARE_INTAKE
-          - "INFERRSI_E2E_MODEL_REVISION=${INFERRSI_E2E_MODEL_REVISION?}"
-          - INFERRSI_TEST_AGENT_TASK=/workspace/inferrsi/tests/e2e/task/qwen-image-21-turbo-agent.json
-          - INFERRSI_E2E_PROJECT=/workspace/vllm-omni
-          - INFERRSI_E2E_RUN_DIRECTORY=/workspace/task/run-output
-          - INFERRSI_E2E_ARTIFACT_DIRECTORY=/workspace/inferrsi/buildkite-artifacts
+          - INFERRSI_E2E_APPROVED_INTAKE

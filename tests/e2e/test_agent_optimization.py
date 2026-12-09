@@ -16,6 +16,27 @@ from agent_measurement import run_agent
 from upstream_omni import freeze_runner
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+DEFAULT_OMNI_CHECKOUT = Path("/workspace/vllm-omni")
+
+
+def _find_omni_checkout():
+    configured = os.environ.get("INFERRSI_E2E_PROJECT")
+    if configured:
+        candidates = (Path(configured).expanduser(),)
+    else:
+        candidates = (
+            DEFAULT_OMNI_CHECKOUT,
+            Path.cwd() / "vllm-omni",
+            REPOSITORY / "vllm-omni",
+            REPOSITORY.parent / "vllm-omni",
+        )
+    for candidate in candidates:
+        if (candidate / ".git").exists() and (candidate / "vllm_omni").is_dir():
+            return candidate.resolve()
+    checked = ", ".join(str(path) for path in dict.fromkeys(candidates))
+    raise FileNotFoundError(
+        f"No vLLM-Omni Git checkout found at {checked}. Set INFERRSI_E2E_PROJECT to its path."
+    )
 
 
 def _model_environment(model, output_dir):
@@ -23,7 +44,7 @@ def _model_environment(model, output_dir):
     from huggingface_hub.errors import LocalEntryNotFoundError
 
     repo_id = model["repo_id"]
-    revision = os.environ.get("INFERRSI_E2E_MODEL_REVISION") or model.get("revision")
+    revision = model.get("revision")
     try:
         weights = snapshot_download(repo_id, revision=revision, local_files_only=True)
     except LocalEntryNotFoundError:
@@ -186,9 +207,11 @@ def test_agent_optimization(tmp_path):
     managed_run = "reference_guard" in config
     prepare = os.environ.get("INFERRSI_E2E_PREPARE_INTAKE") == "1"
     if managed_run:
-        project = Path(os.environ["INFERRSI_E2E_PROJECT"]).resolve(strict=True)
-        tmp_path = Path(os.environ["INFERRSI_E2E_RUN_DIRECTORY"]).resolve()
-        tmp_path.mkdir(parents=True, exist_ok=True)
+        project = _find_omni_checkout()
+        if not prepare:
+            approved = os.environ.get("INFERRSI_E2E_APPROVED_INTAKE")
+            assert approved, "Set INFERRSI_E2E_APPROVED_INTAKE to the approved intake JSON file"
+            shutil.copyfile(Path(approved).resolve(strict=True), tmp_path / "intake.json")
     else:
         project = (config_path.parent / config["repository"]).resolve(strict=True)
     fork = os.environ.get("INFERRSI_E2E_PR_FORK")
@@ -290,6 +313,12 @@ def test_agent_optimization(tmp_path):
         check=True,
     )
     if prepare:
+        artifacts = os.environ.get("INFERRSI_E2E_ARTIFACT_DIRECTORY")
+        if managed_run and artifacts:
+            artifact_directory = Path(artifacts)
+            artifact_directory.mkdir(parents=True, exist_ok=True)
+            for name in ("intake.json", "acceptance.yaml"):
+                shutil.copyfile(tmp_path / name, artifact_directory / name)
         return
     if not managed_run:
         environment.update(_model_environment(config["model"], tmp_path))

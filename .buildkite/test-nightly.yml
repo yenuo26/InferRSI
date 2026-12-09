@@ -15,6 +15,10 @@ steps:
         concurrency: 1
         concurrency_group: inferrsi/qwen-image-agent-a2
         timeout_in_minutes: 780
-        command: python3 -m pytest -sv -p no:cacheprovider tests/e2e/test_agent_optimization.py
+        command: >-
+          INFERRSI_TEST_AGENT_TASK=tests/e2e/task/qwen-image-21-turbo-agent.json
+          INFERRSI_E2E_ARTIFACT_DIRECTORY=buildkite-artifacts
+          python3 -m pytest -sv -p no:cacheprovider
+          --basetemp=/tmp/inferrsi-e2e tests/e2e/test_agent_optimization.py
         artifact_paths:
           - "buildkite-artifacts/*"

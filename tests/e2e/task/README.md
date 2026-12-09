@@ -8,8 +8,10 @@ The agent submits `round` and `final` requests through a local relay. The pytest
 process runs those InferRSI commands with access to the NPU, while Codex edits
 the candidate in its workspace sandbox.
 
-Use the checked-in `qwen-image-21-turbo-agent.json` directly. The runner
-provides the checkout and a persistent run directory. The test generates
+Use the checked-in `qwen-image-21-turbo-agent.json` directly. Pytest looks for
+vLLM-Omni at `/workspace/vllm-omni`, under the working directory or InferRSI
+repository, then next to the InferRSI repository. For other locations, set
+`INFERRSI_E2E_PROJECT`. Pytest creates a temporary run directory and generates
 `intake.json`, `acceptance.yaml`, the protocol, and the reference guard in that
 directory. The local acceptance file supplies the gates without a GitHub Issue.
 
@@ -45,7 +47,7 @@ Use a clean vLLM-Omni checkout and a compatible A2 runtime. Start the baseline
 and candidates on the same reserved card. Use the configured protocol
 directory to retain frozen task settings. There is no external benchmark
 dataset to stage. Keep the weights and the `gpt2` tokenizer available through
-the Hugging Face cache. Set `INFERRSI_E2E_MODEL_REVISION` to use an exact cached
+the Hugging Face cache. The task's `model.revision` selects the exact cached
 revision. The upstream case names retain their `a3` suffix.
 The task freezes `--enable-cpu-offload` for both the baseline and candidate
 servers on A2.
@@ -60,10 +62,10 @@ Image quality requires a separately approved evaluation.
 ```bash
 export INFERRSI_TEST_AGENT_TASK=tests/e2e/task/qwen-image-21-turbo-agent.json
 export INFERRSI_E2E_PROJECT=/work/vllm-omni
-export INFERRSI_E2E_RUN_DIRECTORY=/work/qwen-run
-INFERRSI_E2E_PREPARE_INTAKE=1 python -m pytest -sv tests/e2e/test_agent_optimization.py
-# Review the prepared launch and approve its question against /work/qwen-run/intake.json.
-python -m pytest -sv tests/e2e/test_agent_optimization.py
+INFERRSI_E2E_PREPARE_INTAKE=1 python -m pytest -sv --basetemp=/tmp/inferrsi-e2e tests/e2e/test_agent_optimization.py
+# Approve the prepared launch and save the approved intake outside --basetemp.
+INFERRSI_E2E_APPROVED_INTAKE=/path/to/approved-intake.json \
+  python -m pytest -sv --basetemp=/tmp/inferrsi-e2e tests/e2e/test_agent_optimization.py
 ```
 
 After the independent retest passes, the test writes
@@ -87,7 +89,8 @@ installs Codex, pytest and benchmark dependencies. Use `ASCEND_BASE_IMAGE` and `
 when the approved task requires a different runtime.
 
 ```bash
-docker build --build-arg ASCEND_BASE_IMAGE=<a2-runtime-image> -t inferrsi-agent-e2e:a2 tests/e2e
+docker build --build-arg ASCEND_BASE_IMAGE=<a2-runtime-image> \
+  --build-arg VLLM_OMNI_COMMIT=<vllm-omni-commit-sha> -t inferrsi-agent-e2e:a2 tests/e2e
 ```
 
 If the runner's PyPI downloads time out, pass an approved mirror via
@@ -96,8 +99,8 @@ If the runner's PyPI downloads time out, pass an approved mirror via
 Run on an Ascend A2 host with a compatible driver and one reserved NPU.
 Set `A2_DEVICE_IDS` to the reserved device ID. The device and driver
 mounts follow the [vLLM-Omni NPU container guide](https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/installation/npu/).
-Mount the InferRSI checkout, a writable task checkout and protocol, plus a
-persistent Hugging Face cache. Use container paths in the task configuration.
+Mount the InferRSI checkout and a persistent Hugging Face cache. Use a writable
+vLLM-Omni checkout in the image or mount one for local testing.
 Provide agent authentication through the runner environment without storing
 credentials in the image or task JSON.
 The per-container seccomp and AppArmor options below allow Bubblewrap to create
@@ -123,15 +126,14 @@ docker run --rm --shm-size=64g "${devices[@]}" \
   -v /usr/local/Ascend/driver/version.info:/usr/local/Ascend/driver/version.info:ro \
   -v /etc/ascend_install.info:/etc/ascend_install.info:ro \
   --mount "type=bind,src=$PWD,dst=/workspace/inferrsi,readonly" \
-  --mount "type=bind,src=$E2E_WORKSPACE,dst=/workspace/task" \
   --mount "type=volume,src=inferrsi-hf-cache,dst=/opt/hf-cache" \
-  -e HF_HOME=/opt/hf-cache -e CODEX_API_KEY \
+  -e HF_HOME=/opt/hf-cache \
+  -e YIBU_API_KEY -e INFERRSI_CODEX_BASE_URL -e INFERRSI_CODEX_MODEL \
   -e INFERRSI_TEST_AGENT_TASK=/workspace/inferrsi/tests/e2e/task/qwen-image-21-turbo-agent.json \
-  -e INFERRSI_E2E_PROJECT=/workspace/task/vllm-omni \
-  -e INFERRSI_E2E_RUN_DIRECTORY=/workspace/task/run-output \
-  -e INFERRSI_E2E_PREPARE_INTAKE -e INFERRSI_E2E_MODEL_REVISION \
+  -e INFERRSI_E2E_PREPARE_INTAKE \
+  -e INFERRSI_E2E_APPROVED_INTAKE \
   inferrsi-agent-e2e:a2 \
-  python3 -m pytest -sv tests/e2e/test_agent_optimization.py
+  python3 -m pytest -sv --basetemp=/tmp/inferrsi-e2e tests/e2e/test_agent_optimization.py
 ```
 
 CI can execute the same command against a prebuilt image. The image uses the
@@ -150,32 +152,39 @@ and uploads the Nightly steps. The `cpu` queue builds an ARM64 image from
 The build step pushes an image tagged
 with the Buildkite build ID. The test step waits for that push and pulls the
 same tag through the Docker plugin and executes pytest directly. Configure
-registry authentication on the agents. Set the image repository, workspace,
-cache, model revision and device variables in the build environment so they
-are available when the pipeline is uploaded. Device and mount paths must match
+registry authentication on the agents. Set the image repository in the build
+environment so it is available when the pipeline is uploaded. Device and mount paths must match
 the assigned `910B4_1` test agent.
+The agent hook allocates and passes one Ascend device into the test container.
+The Docker plugin forwards `ASCEND_RT_VISIBLE_DEVICES` when the hook exports it.
+The hardware preset mounts the shared A2 model cache `/data/nvme1/models`
+at `/opt/hf-cache`
+and sets `HF_HOME` inside the container. All agents in the queue must expose the
+same host cache path.
 
 | Variable | Value |
 | --- | --- |
 | `INFERRSI_E2E_IMAGE_REPOSITORY` | Writable registry repository without a tag, such as `registry.example.com/inference/inferrsi-a2-e2e`. |
 | `ASCEND_BASE_IMAGE` | Optional approved base image override. The Buildkite build defaults to `quay.io/ascend/vllm-omni:v0.34.0`. |
-| `INFERRSI_E2E_WORKSPACE` | Persistent host directory for intake, campaign evidence, and optional Codex configuration. Use a fresh workspace for each new campaign. The build puts the vLLM-Omni checkout in the image. |
-| `INFERRSI_E2E_HF_CACHE` | Persistent host directory for the Hugging Face cache. |
-| `INFERRSI_E2E_MODEL_REVISION` | Approved model revision. |
 | `INFERRSI_E2E_OMNI_COMMIT` | Optional full 40-character vLLM-Omni commit SHA. If unset, the build resolves the latest upstream `main`. The Dockerfile fetches and checks out the resolved SHA. |
-| `A2_DEVICE_ID` | One reserved Ascend 910B4 device ID. |
-| `CODEX_API_KEY` | Codex credential supplied by the runner when using the default provider. |
+| `INFERRSI_E2E_APPROVED_INTAKE` | Container path to the approved intake JSON, staged in the Buildkite checkout before the test. Required for the formal run. |
+| `INFERRSI_E2E_APPROVED_INTAKE_BUILD` | Buildkite build UUID that contains `buildkite-artifacts/approved-intake.json`. With this value the job downloads and selects the file automatically. |
 | `INFERRSI_CODEX_BASE_URL`, `INFERRSI_CODEX_MODEL` | API base URL and model ID for a custom Responses API provider. Set both to select the provider at runtime. |
-| `INFERRSI_CODEX_API_KEY` or `YIBU_API_KEY` | Custom provider credential injected as a runner secret. The driver passes the variable name in the Codex configuration. |
+| `YIBU_API_KEY` | Yibu credential injected as a runner secret. The driver passes the variable name in the Codex configuration. |
 | `INFERRSI_E2E_PR_FORK` | Optional fork, as `OWNER/vllm-omni`. When unset, the job exports a patch. |
 | `GH_TOKEN`, `INFERRSI_PR_GIT_NAME`, `INFERRSI_PR_GIT_EMAIL` | Publishing credentials and Git identity. Inject the three values as runner Secrets. The identity supplies Author, Committer and DCO sign-off in the resulting commit. |
 
-Run the job once with `INFERRSI_E2E_PREPARE_INTAKE=1` to generate the launch
-brief. Review the output and record approval with `inferrsi task intake answer`
-inside the image from that build, mounting the workspace at `/workspace/task` and using
-`/workspace/task/run-output/intake.json` as the record. Run the job again with
-`INFERRSI_E2E_OMNI_COMMIT` set to the SHA printed by the preparation build, the
-same image inputs and workspace, and preparation mode unset. The
+Run the job once with `INFERRSI_E2E_PREPARE_INTAKE=1`. It uploads `intake.json`
+and `acceptance.yaml`. To record approval with `inferrsi task intake answer`,
+place both files back under the temporary test directory recorded in the brief
+(`/tmp/inferrsi-e2e/test_agent_optimization0` for the pipeline command).
+Upload that approved record as `buildkite-artifacts/approved-intake.json` from
+a trusted Buildkite job. Set `INFERRSI_E2E_APPROVED_INTAKE_BUILD` to that job's
+build UUID, then configure the schedule with preparation mode unset, the same
+image inputs, and `INFERRSI_E2E_OMNI_COMMIT` set to the SHA printed by the
+preparation build. Each scheduled run downloads the approved JSON and starts
+without prompting. Pytest starts in a fresh temporary directory and imports
+the approved intake before InferRSI verifies the launch. The
 job uploads the accepted patch and the PR URL, if generated, as Buildkite
 artifacts. Baseline changes require preparation and approval for the new campaign.
 
