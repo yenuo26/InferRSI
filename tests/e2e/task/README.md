@@ -152,7 +152,12 @@ and uploads the Nightly steps. The `cpu` queue builds an ARM64 image from
 The build step pushes an image tagged
 with the Buildkite build ID. The test step waits for that push and pulls the
 same tag through the Docker plugin and executes pytest directly. Configure
-registry authentication on the agents. Set the image repository in the build
+registry authentication on the agents. For Huawei Cloud SWR, inject
+`SWR_USERNAME` and `SWR_PASSWORD` as host-side runner secrets. Both the `cpu` and
+`910B4_1` hardware presets use the repository's SWR login plugin before the
+build or test command runs. Set these secrets
+with permissions appropriate for each job. Existing runner registry logins
+also work when both secrets are unset. Set the image repository in the build
 environment so it is available when the pipeline is uploaded. Device and mount paths must match
 the assigned `910B4_1` test agent.
 The agent hook allocates and passes one Ascend device into the test container.
@@ -187,20 +192,3 @@ without prompting. Pytest starts in a fresh temporary directory and imports
 the approved intake before InferRSI verifies the launch. The
 job uploads the accepted patch and the PR URL, if generated, as Buildkite
 artifacts. Baseline changes require preparation and approval for the new campaign.
-
-### Daily registry cleanup
-
-Create a daily Buildkite schedule with `CLEAN=1` and the same
-`INFERRSI_E2E_IMAGE_REPOSITORY` as the image build. With `CLEAN=1`, the entry
-pipeline uploads only `clean.yml`, even if `NIGHTLY=1` is also set. The cleanup job runs on the
-`cpu` queue. Install Python 3 and `regctl` on that runner and configure registry
-credentials with tag deletion access. The job deletes tagged Qwen E2E images
-older than 48 hours by their build labels. Existing images without the build
-labels and other tags are retained. Storage reclamation follows the registry's
-garbage collection policy.
-
-To preview without deleting, set `INFERRSI_E2E_IMAGE_REPOSITORY` and run:
-
-```bash
-python3 .buildkite/cleanup-qwen-agent-images.py
-```

@@ -1,13 +1,7 @@
 steps:
-  - label: "Upload image cleanup pipeline"
-    key: upload-clean-pipeline
-    if: build.env("CLEAN") == "1"
-    agents:
-      queue: cpu
-    command: buildkite-agent pipeline upload .buildkite/clean.yml
   - label: "Upload Nightly pipeline"
     key: upload-nightly-pipeline
-    if: build.env("CLEAN") != "1" && build.env("NIGHTLY") == "1"
+    if: build.env("NIGHTLY") == "1"
     agents:
       queue: "910B4_1"
     command: |

@@ -1,11 +1,15 @@
 cpu:
   agents:
     queue: cpu
+  plugins:
+    - &swr_login
+      ./.buildkite/plugins/swr-login: {}
 
 910B4_1:
   agents:
     queue: "910B4_1"
   plugins:
+    - *swr_login
     - docker#v5.15.0:
         image: "${INFERRSI_E2E_IMAGE_REPOSITORY?}:${BUILDKITE_BUILD_ID?}"
         always-pull: true

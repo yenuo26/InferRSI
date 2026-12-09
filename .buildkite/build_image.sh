@@ -25,7 +25,5 @@ if [[ -n ${PIP_INDEX_URL:-} ]]; then
 fi
 
 docker build --platform linux/arm64 --file tests/e2e/Dockerfile "${args[@]}" \
-  --label "org.inferrsi.qwen-e2e.build-id=$BUILDKITE_BUILD_ID" \
-  --label "org.inferrsi.qwen-e2e.built-at=$(date -u +%s)" \
   --tag "$image" tests/e2e
 docker push "$image"
