@@ -47,13 +47,21 @@ RUN set -eu; \
     dirname "$tbe" > "$site/inferrsi-cann.pth"
 
 ARG VLLM_OMNI_COMMIT
+ARG VLLM_OMNI_GIT_URL=https://github.com/vllm-project/vllm-omni.git
 RUN set -eu; \
     if [ -n "$VLLM_OMNI_COMMIT" ]; then \
         checkout=/workspace/vllm-omni; \
         git init -q "$checkout"; \
-        git -C "$checkout" remote add origin https://github.com/vllm-project/vllm-omni.git; \
-        git -C "$checkout" fetch --no-tags --depth=1 origin "$VLLM_OMNI_COMMIT"; \
+        git -C "$checkout" remote add origin "$VLLM_OMNI_GIT_URL"; \
+        for attempt in 1 2 3; do \
+            if git -C "$checkout" -c http.version=HTTP/1.1 \
+                fetch --no-tags --depth=1 origin "$VLLM_OMNI_COMMIT"; then break; fi; \
+            if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+            printf 'vLLM-Omni fetch attempt %s failed; retrying\n' "$attempt" >&2; \
+            sleep "$((attempt * 5))"; \
+        done; \
         git -C "$checkout" checkout --detach FETCH_HEAD; \
+        test "$(git -C "$checkout" rev-parse HEAD)" = "$VLLM_OMNI_COMMIT"; \
     fi
 
 ENTRYPOINT []

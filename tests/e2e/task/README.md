@@ -172,6 +172,7 @@ same host cache path.
 | `INFERRSI_E2E_IMAGE_REPOSITORY` | Writable registry repository without a tag, such as `registry.example.com/inference/inferrsi-a2-e2e`. |
 | `ASCEND_BASE_IMAGE` | Optional approved base image override. The Buildkite build defaults to `quay.io/ascend/vllm-omni:v0.34.0`. |
 | `INFERRSI_E2E_OMNI_COMMIT` | Optional full 40-character vLLM-Omni commit SHA. If unset, the build resolves the latest upstream `main`. The Dockerfile fetches and checks out the resolved SHA. |
+| `INFERRSI_E2E_OMNI_GIT_URL` | Optional trusted vLLM-Omni Git mirror URL reachable from the build worker and Docker build network. It must support fetching the selected commit by SHA. |
 | `INFERRSI_E2E_APPROVED_INTAKE` | Container path to the approved intake JSON, staged in the Buildkite checkout before the test. Required for the formal run. |
 | `INFERRSI_E2E_APPROVED_INTAKE_BUILD` | Buildkite build UUID that contains `buildkite-artifacts/approved-intake.json`. With this value the job downloads and selects the file automatically. |
 | `INFERRSI_CODEX_BASE_URL`, `INFERRSI_CODEX_MODEL` | API base URL and model ID for a custom Responses API provider. Set both to select the provider at runtime. |
