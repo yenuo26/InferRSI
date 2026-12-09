@@ -1,7 +1,6 @@
 {
-  "repository": null,
   "platform": "linux",
-  "prompt": "Optimize Qwen-Image 2.1 Turbo on one Ascend A2 (910B4) NPU. Use the frozen 1024x1024 Turbo text-to-image and single-image-edit workloads at concurrency 1 and 8. Improve at least one end-to-end latency or request throughput comparison without any comparison regressing by more than 5%. Keep the model weights, output resolution, native Turbo schedule and request settings fixed. Limit edits to the vLLM-Omni engine scope.",
+  "prompt": "Optimize Qwen-Image 2.1 Turbo on one Ascend A2 (910B4) NPU. Use the frozen 1024x1024 Turbo text-to-image and single-image-edit workloads at concurrency 1. Improve at least one end-to-end latency or request throughput comparison without any comparison regressing by more than 5%. Keep the model weights, output resolution, native Turbo schedule and request settings fixed. Limit edits to the vLLM-Omni engine scope.",
   "model": {
     "repo_id": "Qwen/Qwen-Image-2.1-Turbo",
     "revision": null
@@ -9,8 +8,6 @@
   "session_start_args": [
     "--include",
     "vllm_omni",
-    "--protocol",
-    "../../../runs/qwen-image-21-turbo-protocol",
     "--instructions",
     "README.md",
     "--comparison",
@@ -24,22 +21,58 @@
     "--quality-key",
     "quality.passed",
     "--scope",
-    "Qwen-Image 2.1 Turbo NPU text-to-image and image editing C1/C8",
+    "Qwen-Image 2.1 Turbo NPU text-to-image and image editing C1",
     "--repetitions",
     "1",
     "--warmups",
     "0",
-    "--quality-benchmark",
-    "qwen-image-21-turbo-a3-1024x1024-native-turbo"
+    "--min-improvement-pct",
+    "0",
+    "--rounds",
+    "1",
+    "--max-minutes",
+    "720",
+    "--evaluation-timeout-seconds",
+    "14400",
+    "--final-reserve-seconds",
+    "14400"
   ],
   "agent_command": [
     "codex",
     "exec",
     "-"
   ],
-  "agent_timeout_seconds": null,
+  "agent_timeout_seconds": 43200,
+  "upstream_pr": {
+    "repository": "vllm-project/vllm-omni",
+    "base": "main",
+    "title": "Optimize Qwen-Image 2.1 Turbo on Ascend A2",
+    "summary": "Improve Qwen-Image 2.1 Turbo on one Ascend 910B4 with CPU offload. The retest covers 1024x1024 text-to-image and single-image editing at concurrency 1."
+  },
+  "reference_guard": {
+    "max_age_seconds": 43200
+  },
+  "intake": {
+    "optimization.objective": "Improve latency or throughput across C1, with at most 5% regression in any comparison.",
+    "optimization.framework": "vllm",
+    "optimization.workload": "Qwen-Image Turbo 1024x1024 text-to-image and single-image edit C1",
+    "optimization.plane": "model",
+    "environment.backend": "ascend",
+    "environment.device_model": "Ascend 910B4",
+    "protocol.execution_protocol": "task_protocol",
+    "protocol.profiling": "no",
+    "protocol.target_kind": "relative_improvement_pct",
+    "protocol.quality_comparator": "at_least",
+    "protocol.quality_limit": 1,
+    "protocol.quality_unit": "boolean",
+    "protocol.quality_failure_policy": "revert_candidate"
+  },
   "omni_bench": {
     "dataset_id": "qwen-image-21-turbo-a3-1024x1024-native-turbo",
+    "concurrency": 1,
+    "serve_args": {
+      "enable-cpu-offload": true
+    },
     "metrics": {
       "mean_e2el_ms": "minimize",
       "request_throughput": "maximize"

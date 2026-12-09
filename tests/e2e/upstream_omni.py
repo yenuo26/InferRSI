@@ -34,7 +34,7 @@ if "vllm_omni.entrypoints.cli.main" in args and "serve" in args:
 '''
 
 
-def freeze_runner(project, destination, names, model_id):
+def freeze_runner(project, destination, names, model_id, *, serve_args=None, concurrency=None):
     if not names or len(set(names)) != len(names) or any(
         not re.fullmatch(r"[A-Za-z0-9_]+", name) for name in names
     ):
@@ -68,6 +68,20 @@ def freeze_runner(project, destination, names, model_id):
                 cases[name] = test
     if cases.keys() != set(names):
         raise ValueError(f"Missing upstream test cases: {sorted(set(names) - cases.keys())}")
+    for case in cases.values():
+        if serve_args:
+            case["server_params"].setdefault("serve_args", {}).update(serve_args)
+        if concurrency is not None:
+            for params in case["benchmark_params"]:
+                loads = params["max_concurrency"]
+                if concurrency not in loads:
+                    raise ValueError(f"Upstream workload {params['name']} has no C{concurrency}")
+                index = loads.index(concurrency)
+                params["max_concurrency"] = [concurrency]
+                params["num_prompts"] = [params["num_prompts"][index]]
+                for metrics in params.get("baseline", {}).values():
+                    for name, values in metrics.items():
+                        metrics[name] = [values[index]]
     (destination / "cases.json").write_text(
         json.dumps([cases[name] for name in names]), encoding="utf-8",
     )

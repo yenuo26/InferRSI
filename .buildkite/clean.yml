@@ -1,0 +1,9 @@
+steps:
+  - label: "Clean expired Qwen E2E images"
+    key: cleanup-qwen-e2e-images
+    depends_on: upload-clean-pipeline
+    agents:
+      queue: cpu
+    concurrency: 1
+    concurrency_group: inferrsi/qwen-e2e-image-cleanup
+    command: python3 .buildkite/cleanup-qwen-agent-images.py --delete

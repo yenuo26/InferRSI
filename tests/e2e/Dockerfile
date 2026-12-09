@@ -7,7 +7,7 @@ ARG CODEX_VERSION=0.174.0
 ENV PATH="/opt/node/bin:${PATH}"
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        bubblewrap ca-certificates curl ffmpeg git xz-utils \
+        bubblewrap ca-certificates curl ffmpeg gh git xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
 RUN set -eu; \
@@ -34,11 +34,27 @@ ENV PYTHONPATH=/workspace/inferrsi/src \
 WORKDIR /workspace/inferrsi
 ARG PIP_INDEX_URL
 RUN python3 -m pip install --no-cache-dir \
-        'pytest>=7.4' 'PyYAML>=6.0' 'tomli>=2.0; python_version < "3.11"' \
+        'pytest>=7.4' 'pytest-asyncio==1.4.0' 'PyYAML>=6.0' 'tomli>=2.0; python_version < "3.11"' \
         huggingface_hub requests prometheus-client jiwer zhon \
     && node --version \
     && codex --version \
     && python3 -m pytest --noconftest --version
+
+RUN set -eu; \
+    tbe=$(find /usr/local/Ascend -type d -path '*/python/site-packages/tbe' -print -quit); \
+    test -n "$tbe"; \
+    site=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))'); \
+    dirname "$tbe" > "$site/inferrsi-cann.pth"
+
+ARG VLLM_OMNI_COMMIT
+RUN set -eu; \
+    if [ -n "$VLLM_OMNI_COMMIT" ]; then \
+        checkout=/workspace/vllm-omni; \
+        git init -q "$checkout"; \
+        git -C "$checkout" remote add origin https://github.com/vllm-project/vllm-omni.git; \
+        git -C "$checkout" fetch --no-tags --depth=1 origin "$VLLM_OMNI_COMMIT"; \
+        git -C "$checkout" checkout --detach FETCH_HEAD; \
+    fi
 
 ENTRYPOINT []
 CMD ["python3", "-m", "pytest", "tests/e2e/test_agent_optimization.py", "-v"]

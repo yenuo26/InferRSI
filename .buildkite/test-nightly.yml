@@ -1,0 +1,20 @@
+steps:
+  - group: "Nightly · Real agent optimization"
+    if: build.env("NIGHTLY") == "1"
+    steps:
+      - label: "Build Qwen E2E image · Ascend A2"
+        key: build-qwen-image-agent-a2
+        depends_on: upload-nightly-pipeline
+        mirror_hardwares: cpu
+        timeout_in_minutes: 90
+        command: bash .buildkite/build_image.sh
+      - label: "Qwen-Image 2.1 Turbo · Ascend A2"
+        key: qwen-image-agent-a2
+        depends_on: build-qwen-image-agent-a2
+        mirror_hardwares: 910B4_1
+        concurrency: 1
+        concurrency_group: inferrsi/qwen-image-agent-a2
+        timeout_in_minutes: 780
+        command: python3 -m pytest -sv -p no:cacheprovider tests/e2e/test_agent_optimization.py
+        artifact_paths:
+          - "buildkite-artifacts/*"
